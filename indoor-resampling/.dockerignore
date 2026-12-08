@@ -1,0 +1,12 @@
+# Dev-only dependency tree and caches must never enter the image.
+.pylibs
+**/__pycache__
+*.pyc
+.pytest_cache
+tests
+scripts
+docs
+.git
+.gitignore
+Dockerfile
+docker-compose.yml

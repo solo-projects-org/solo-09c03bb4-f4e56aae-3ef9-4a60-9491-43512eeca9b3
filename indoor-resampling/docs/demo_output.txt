@@ -1,0 +1,141 @@
+Target service: http://127.0.0.1:8000
+{
+    "status": "ok"
+}
+
+==============================================================
+== 1) Equal-weight interleaved corridors, no prefix (baseline)
+== request file: examples/1_equal_weight_no_prefix.json
+==============================================================
+{
+    "replayable": true,
+    "target_corridor": 1,
+    "n_draws": 2,
+    "prefix_length": 0,
+    "first_conflict_draw": null,
+    "feasible_u_interval": {
+        "lower_inclusive": 0.0,
+        "upper_exclusive": 0.5,
+        "lower_inclusive_exact": "0",
+        "upper_exclusive_exact": "0.5",
+        "notation": "[lower, upper)",
+        "u_domain": "[0, 1/N)"
+    },
+    "miss_probability_before_prefix": 0.5,
+    "miss_probability_given_prefix": 0.5,
+    "target_corridor_weight": 0.5,
+    "target_corridor_weight_exact": "0.500"
+}
+
+==============================================================
+== 2) One extra draw reported: parent p0 (conditional miss -> 1)
+== request file: examples/2_one_draw_reported_p0.json
+==============================================================
+{
+    "replayable": true,
+    "target_corridor": 1,
+    "n_draws": 2,
+    "prefix_length": 1,
+    "first_conflict_draw": null,
+    "feasible_u_interval": {
+        "lower_inclusive": 0.0,
+        "upper_exclusive": 0.25,
+        "lower_inclusive_exact": "0",
+        "upper_exclusive_exact": "0.250",
+        "notation": "[lower, upper)",
+        "u_domain": "[0, 1/N)"
+    },
+    "miss_probability_before_prefix": 0.5,
+    "miss_probability_given_prefix": 1.0,
+    "target_corridor_weight": 0.5,
+    "target_corridor_weight_exact": "0.500"
+}
+
+==============================================================
+== 3) One extra draw reported: parent p1 (conditional miss -> 0)
+== request file: examples/3_one_draw_reported_p1.json
+==============================================================
+{
+    "replayable": true,
+    "target_corridor": 1,
+    "n_draws": 2,
+    "prefix_length": 1,
+    "first_conflict_draw": null,
+    "feasible_u_interval": {
+        "lower_inclusive": 0.25,
+        "upper_exclusive": 0.5,
+        "lower_inclusive_exact": "0.250",
+        "upper_exclusive_exact": "0.5",
+        "notation": "[lower, upper)",
+        "u_domain": "[0, 1/N)"
+    },
+    "miss_probability_before_prefix": 0.5,
+    "miss_probability_given_prefix": 0.0,
+    "target_corridor_weight": 0.5,
+    "target_corridor_weight_exact": "0.500"
+}
+
+==============================================================
+== 4) Prefix that cannot be replayed (first conflict only)
+== request file: examples/4_prefix_conflict.json
+==============================================================
+{
+    "replayable": false,
+    "target_corridor": 1,
+    "n_draws": 2,
+    "prefix_length": 2,
+    "first_conflict_draw": 1,
+    "feasible_u_interval": null,
+    "miss_probability_before_prefix": null,
+    "miss_probability_given_prefix": null,
+    "target_corridor_weight": 0.5,
+    "target_corridor_weight_exact": "0.500"
+}
+
+==============================================================
+== 5) Same case with every log weight +1000 (identical verdict)
+== request file: examples/5_shift_plus_1000.json
+==============================================================
+{
+    "replayable": true,
+    "target_corridor": 1,
+    "n_draws": 2,
+    "prefix_length": 1,
+    "first_conflict_draw": null,
+    "feasible_u_interval": {
+        "lower_inclusive": 0.0,
+        "upper_exclusive": 0.25,
+        "lower_inclusive_exact": "0",
+        "upper_exclusive_exact": "0.250",
+        "notation": "[lower, upper)",
+        "u_domain": "[0, 1/N)"
+    },
+    "miss_probability_before_prefix": 0.5,
+    "miss_probability_given_prefix": 1.0,
+    "target_corridor_weight": 0.5,
+    "target_corridor_weight_exact": "0.500"
+}
+
+==============================================================
+== 6) Same case with every log weight -1000 (identical verdict)
+== request file: examples/6_shift_minus_1000.json
+==============================================================
+{
+    "replayable": true,
+    "target_corridor": 1,
+    "n_draws": 2,
+    "prefix_length": 1,
+    "first_conflict_draw": null,
+    "feasible_u_interval": {
+        "lower_inclusive": 0.0,
+        "upper_exclusive": 0.25,
+        "lower_inclusive_exact": "0",
+        "upper_exclusive_exact": "0.250",
+        "notation": "[lower, upper)",
+        "u_domain": "[0, 1/N)"
+    },
+    "miss_probability_before_prefix": 0.5,
+    "miss_probability_given_prefix": 1.0,
+    "target_corridor_weight": 0.5,
+    "target_corridor_weight_exact": "0.500"
+}

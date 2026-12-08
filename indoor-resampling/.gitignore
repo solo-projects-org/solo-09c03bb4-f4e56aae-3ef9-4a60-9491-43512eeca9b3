@@ -1,0 +1,6 @@
+# Local dev/test dependency install (runtime deps live in ./vendor).
+.pylibs/
+**/__pycache__/
+*.pyc
+.pytest_cache/
+.DS_Store

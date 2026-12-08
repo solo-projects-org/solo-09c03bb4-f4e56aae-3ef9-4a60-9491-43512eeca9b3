@@ -1,0 +1,5 @@
+# Pinned runtime dependencies, pre-installed into ./vendor for offline image
+# builds. Re-vendor with:
+#   python -m pip install --target vendor -r requirements.txt
+fastapi==0.165.2
+uvicorn[standard]==0.56.0
