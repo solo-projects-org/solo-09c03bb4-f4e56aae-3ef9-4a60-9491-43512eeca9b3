@@ -1,0 +1,189 @@
+
+==============================================================
+== health
+==============================================================
+{
+    "status": "ok"
+}
+
+==============================================================
+== 1. register frame 7 (shards heavy, light)
+==============================================================
+{
+    "frame_id": 7,
+    "registered": true,
+    "expected_shards": [
+        "heavy",
+        "light"
+    ]
+}
+
+==============================================================
+== 1b. query before any submit: only the missing list
+==============================================================
+{
+    "frame_id": 7,
+    "complete": false,
+    "missing_shards": [
+        "heavy",
+        "light"
+    ],
+    "ess_relative_tolerance": 1e-09
+}
+
+==============================================================
+== 2. submit heavy rev0 (one dominant particle) and light rev0
+==============================================================
+{
+    "frame_id": 7,
+    "shard_id": "heavy",
+    "revision": 0,
+    "accepted": true,
+    "duplicate": false,
+    "particle_count": 2,
+    "content_digest": "eb63aad7874933ad39b6ccc04ce82501f58b10fa8db8de668883d63d8c4e2610",
+    "message": "stored"
+}
+{
+    "frame_id": 7,
+    "shard_id": "light",
+    "revision": 0,
+    "accepted": true,
+    "duplicate": false,
+    "particle_count": 2,
+    "content_digest": "acb259e90ed4a3013dabd99b4d2168a1df655f4f6b48f3aec790bb08d5d579ca",
+    "message": "stored"
+}
+{
+    "frame_id": 7,
+    "complete": true,
+    "missing_shards": [],
+    "revisions": {
+        "heavy": 0,
+        "light": 0
+    },
+    "reported_revisions": {
+        "heavy": 0,
+        "light": 0
+    },
+    "particle_count": 4,
+    "ess": 1.4903169164634924,
+    "ess_exact": "1.49031691646349233496351714149860987694265835897214506128157",
+    "ess_relative_error_bound": 0.0,
+    "ess_relative_tolerance": 1e-09,
+    "resample_threshold": 2.0,
+    "resample_suggested": true,
+    "shards_used": [
+        "heavy",
+        "light"
+    ],
+    "shards": {
+        "heavy": {
+            "revision": 0,
+            "offset": "0",
+            "log_weights": [
+                "0",
+                "-3"
+            ]
+        },
+        "light": {
+            "revision": 0,
+            "offset": "0",
+            "log_weights": [
+                "-2",
+                "-3"
+            ]
+        }
+    }
+}
+
+==============================================================
+== 3. resend heavy rev0 unchanged: duplicate receipt, counted once
+==============================================================
+{
+    "frame_id": 7,
+    "shard_id": "heavy",
+    "revision": 0,
+    "accepted": true,
+    "duplicate": true,
+    "particle_count": 2,
+    "content_digest": "eb63aad7874933ad39b6ccc04ce82501f58b10fa8db8de668883d63d8c4e2610",
+    "message": "duplicate of current revision; counted once"
+}
+particle_count: 4 ess: 1.4903169164634924
+
+==============================================================
+== 4. correction: heavy rev1 lowers the heaviest shard -> ESS > N/2
+==============================================================
+{
+    "frame_id": 7,
+    "shard_id": "heavy",
+    "revision": 1,
+    "accepted": true,
+    "duplicate": false,
+    "particle_count": 2,
+    "content_digest": "d78ab15ce719e7d82d94736e05756a060bac914a8d2e54099d2936b71b623eec",
+    "message": "stored"
+}
+
+==============================================================
+== 4b. query after the receipt uses the corrected revision
+==============================================================
+{
+    "frame_id": 7,
+    "complete": true,
+    "missing_shards": [],
+    "revisions": {
+        "heavy": 1,
+        "light": 0
+    },
+    "reported_revisions": {
+        "heavy": 1,
+        "light": 0
+    },
+    "particle_count": 4,
+    "ess": 2.9253610004694566,
+    "ess_exact": "2.92536100046945673030905122402079384695097360046845091641035",
+    "ess_relative_error_bound": 0.0,
+    "ess_relative_tolerance": 1e-09,
+    "resample_threshold": 2.0,
+    "resample_suggested": false,
+    "shards_used": [
+        "heavy",
+        "light"
+    ],
+    "shards": {
+        "heavy": {
+            "revision": 1,
+            "offset": "0",
+            "log_weights": [
+                "-1",
+                "-1.5"
+            ]
+        },
+        "light": {
+            "revision": 0,
+            "offset": "0",
+            "log_weights": [
+                "-2",
+                "-3"
+            ]
+        }
+    }
+}
+
+==============================================================
+== 5. lower revision rejected (409)
+==============================================================
+status=409
+
+==============================================================
+== 6. same revision, different content rejected (409)
+==============================================================
+status=409
+
+==============================================================
+== 7. uniform +1000 shift of every log weight and offset: identical result
+==============================================================
+ess_exact: 2.92536100046945673030905122402079384695097360046845091641035 | resample_suggested: False
+frame 7 (no shift) ess_exact: 2.92536100046945673030905122402079384695097360046845091641035 | resample_suggested: False

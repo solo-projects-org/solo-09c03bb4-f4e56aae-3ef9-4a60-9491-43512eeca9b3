@@ -1,7 +1,17 @@
-# 系统重采样核查服务（Systematic Resampling Audit API）
+# 室内定位粒子滤波：重采样核查 + 分片 ESS 调度服务
+
+一个 FastAPI 服务，提供两组 API：
+
+1. **系统重采样核查**（`POST /api/resampling/check`）：精确核查一整轮系统
+   重采样的可行偏移区间与漏抽概率；
+2. **分片 ESS 调度**（`/api/frames/...`）：调度器逐帧登记应到的分片，收集
+   各片的修订号、对数权重与片内公共偏移，收齐后用**全量有效样本量
+   （ESS）**判断该帧是否建议重采样。
+
+下面先介绍系统重采样核查，再介绍分片 ESS 调度（见"分片 ESS 调度 API"一节）。
 
 室内定位粒子滤波在做**系统重采样（systematic resampling）**时，偶尔会丢掉
-仍然带有权重的候选走廊。本服务用 FastAPI 对一整轮重采样做精确核查：
+仍然带有权重的候选走廊。核查 API 用 FastAPI 对一整轮重采样做精确核查：
 
 - 输入按**累积顺序**排列的粒子 ID、走廊号、**有限十进制对数权重**；
 - 给定待查走廊、计划抽数 `N` 与实采父粒子前缀；
@@ -79,6 +89,66 @@
 
 自动生成的交互文档：服务启动后访问 `/docs`。
 
+## 分片 ESS 调度 API
+
+调度器逐帧判断粒子是否该重采样。每个帧先登记该帧**应到的分片**，再收各片
+的**修订号**、**有限十进制对数权重**和**该片统一减去的偏移** `offset`。
+
+### 端点
+
+| 方法 | 路径 | 说明 |
+|---|---|---|
+| `PUT` | `/api/frames/{frame}/shards` | 登记该帧应到的分片（`{"shards": [...]}`） |
+| `PUT` | `/api/frames/{frame}/shards/{shard}` | 提交某片某修订的数据 |
+| `GET` | `/api/frames/{frame}/ess` | 查询全量 ESS 与建议（可带 `?shards=a&shards=b` 子集） |
+| `DELETE` | `/api/frames/{frame}` | 删除整帧 |
+
+提交体：
+
+```json
+{
+  "revision": 1,
+  "particle_ids": ["h0", "h1"],
+  "log_weights": ["-1", "-1.5"],
+  "offset": "1000"
+}
+```
+
+### 行为约定
+
+- **缺片**：查询只返回 `{"complete": false, "missing_shards": [...]}`，不
+  返回任何 ESS；
+- **收齐**：返回参与计算各片的 `revisions` 与全量有效样本量 `ess`
+  （`(Σw)²/Σw²`，不做归一化，故等权时为粒子总数）；`ess < 粒子总数 / 2`
+  时 `resample_suggested = true`；等于一半时不建议；
+- **先还原再集中计算**：先按 `a_i = b_i + offset` 还原每片，再对所有粒子
+  统一归一化；结果以该集中计算为准，相对误差 < 1e-9（`ess_exact` 给出
+  60 位十进制精确值，`ess_relative_error_bound` 给出保守误差界）；
+- **±1000**：各片 `offset` 与对数权重统一同加或同减 1000，ESS 字符串与
+  建议逐位不变；
+- **修订**：更高修订**整片替换**并回执；当前修订原样重送仍回执
+  （`duplicate: true`、`content_digest` 不变）且只计一次；同号异内容
+  返回 409；低修订返回 409；
+- **并发一致性**：查询在持锁时对全部片做快照，随后在锁外计算，因此返回的
+  各片修订号、分片负载与 ESS 必来自**同一份数据**；
+- **持久化**：设置 `COORDINATOR_DB` 后每次写入都原子落盘，重启（含容器
+  重启）后查询立即使用最新修订。
+
+### 示例：权重最大的分片被下调、建议翻转
+
+帧 7，两片 `heavy` / `light`：
+
+| 修订 | heavy 对数权重 | light 对数权重 | ESS | 建议重采样 |
+|---|---|---|---|---|
+| rev0 | `0, -3` | `-2, -3` | 1.4903… | **true** |
+| rev0 重送 | 原样 | 原样 | 1.4903…（只计一次） | true |
+| rev1（下调 heavy） | `-1, -1.5` | `-2, -3` | 2.9253… | **false** |
+| rev1 且各片 offset 由 0 改为 1000 | `-1, -1.5` | `-2, -3` | 2.9253…（逐字相同） | false |
+
+把 heavy 的权重整体下调后，heavy 片不再主导，ESS 由 1.49 升到 2.93，
+跨过 `N/2 = 2`，建议从"重采样"翻转为"不重采样"。完整实测输出见
+`docs/shard_demo_output.txt`，请求体见 `examples/sharding/`。
+
 ## 运行
 
 ### 方式一：Docker Compose（题目要求）
@@ -86,18 +156,21 @@
 ```bash
 docker compose up --build
 # 服务监听 http://localhost:8000
-./scripts/run_demo.sh            # 跑完整演示序列
+./scripts/run_demo.sh             # 系统重采样核查演示
+./scripts/run_shard_demo.sh       # 分片 ESS 调度演示（含 ESS 翻转）
 ```
 
-镜像基于 `python:3.11-slim-bookworm`，运行时依赖已 vendor 到 `./vendor`
-（cp311 manylinux wheel），**镜像构建不需要访问包索引**；容器内以非 root
-用户运行，自带健康检查。
+镜像基于 `python:3.11-slim-bookworm`，运行时依赖已 vendor 到 `./vendor`，
+**镜像构建不需要访问包索引**；容器内以非 root 用户运行，自带健康检查。
+`/data` 是 docker-compose 的具名卷，分片状态写入 `/data/frames.json`，
+容器重启后数据仍在。
 
 ### 方式二：本机直接运行（无 Docker 环境时的回退）
 
 ```bash
 ./scripts/run_local.sh           # 等价于 uvicorn app.main:app
 ./scripts/run_demo.sh
+./scripts/run_shard_demo.sh      # 需先按上面启动服务
 ```
 
 ## 演示场景：等权交错走廊
@@ -121,24 +194,32 @@ docker compose up --build
 ## 测试
 
 ```bash
-./scripts/run_tests.sh           # 98 个测试
+./scripts/run_tests.sh           # 133 个测试（98 核查 + 35 分片调度）
 ```
+
+分片 ESS 测试覆盖：
 
 - 与一份**独立的 float64 参考实现**（枚举全部切换边界做穷举分段）随机
   对拍 40 组，端点与概率误差全部 < 1e-9；
 - 20 万次蒙特卡洛仿真校验无条件/条件未抽中概率；
 - 平移不变性在十进制字符串层面断言端点与概率**逐位相等**；
 - 半开区间边界归属、未知前缀 ID、`NaN/Infinity`、布尔值、超长前缀等
-  边界与校验测试。
+  边界与校验测试；
+- 分片协议：缺片只报名单、更高修订整片替换、同修订重送回执且只计一次、
+  同修订异内容 409、低修订 409；
+- ESS 与"还原各片偏移后的集中计算"对拍，相对误差 < 1e-9；各片偏移与对数
+  权重统一 ±1000 时 ESS 与建议逐字相同；
+- 并发收片下查询的修订号/分片内容/ESS 同一快照；持久化文件重启后生效。
 
 ## 目录
 
 ```
-app/            FastAPI 应用与 Decimal 核心算法
-vendor/         镜像内运行时依赖（离线构建）
-examples/       6 个演示请求
-scripts/        启动/演示/测试脚本
-tests/          pytest 测试（对拍参考实现 + 蒙特卡洛）
-docs/           演示实测输出
+app/               FastAPI 应用、核查算法与分片协调器
+vendor/            镜像内运行时依赖（离线构建）
+examples/          核查演示请求（6 个）
+examples/sharding/ 分片 ESS 调度演示请求
+scripts/           启动/演示/测试脚本
+tests/             pytest 测试（对拍参考实现 + 蒙特卡洛 + 分片协调）
+docs/              演示实测输出
 Dockerfile, docker-compose.yml, requirements*.txt
 ```

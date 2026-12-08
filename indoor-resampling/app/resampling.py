@@ -73,39 +73,36 @@ class CheckResult:
     intervals_used: list = field(default_factory=list)
 
 
-def _parse_decimal(raw: object, field_name: str, index: int) -> Decimal:
-    """Parse a finite decimal log-weight.
+def parse_decimal(
+    raw: object, field_name: str, index: Optional[int] = None
+) -> Decimal:
+    """Parse a finite decimal value (log-weight or offset).
 
     Strings are required to be finite decimals (``NaN``/``Infinity`` rejected);
     ints/floats are routed through ``str()`` so the actual decimal text the
     client sent is what gets parsed.
     """
+    label = field_name if index is None else f"{field_name}[{index}]"
     if isinstance(raw, bool):  # bool is an int subclass -- reject explicitly
-        raise InvalidInput(
-            f"{field_name}[{index}]: boolean is not a finite decimal log weight"
-        )
+        raise InvalidInput(f"{label}: boolean is not a finite decimal")
     if isinstance(raw, int):
         text = str(raw)
     elif isinstance(raw, str):
         text = raw.strip()
         if text == "":
-            raise InvalidInput(f"{field_name}[{index}]: empty log weight")
+            raise InvalidInput(f"{label}: empty decimal value")
     elif isinstance(raw, float):
         text = repr(raw)
     else:
         raise InvalidInput(
-            f"{field_name}[{index}]: unsupported log weight type {type(raw).__name__}"
+            f"{label}: unsupported decimal type {type(raw).__name__}"
         )
     try:
         value = Decimal(text)
     except InvalidOperation as exc:
-        raise InvalidInput(
-            f"{field_name}[{index}]: {text!r} is not a finite decimal"
-        ) from exc
+        raise InvalidInput(f"{label}: {text!r} is not a finite decimal") from exc
     if not value.is_finite():
-        raise InvalidInput(
-            f"{field_name}[{index}]: log weight must be finite, got {text!r}"
-        )
+        raise InvalidInput(f"{label}: value must be finite, got {text!r}")
     return value
 
 
@@ -144,7 +141,7 @@ def build_particles(
             raise InvalidInput(f"corridors[{idx}]: corridor must be an integer")
 
     log_weights = [
-        _parse_decimal(raw, "log_weights", idx)
+        parse_decimal(raw, "log_weights", idx)
         for idx, raw in enumerate(log_weights_raw)
     ]
 

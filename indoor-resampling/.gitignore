@@ -4,3 +4,5 @@
 *.pyc
 .pytest_cache/
 .DS_Store
+# Tarballs/archives left behind by packaging
+*.tar.gz

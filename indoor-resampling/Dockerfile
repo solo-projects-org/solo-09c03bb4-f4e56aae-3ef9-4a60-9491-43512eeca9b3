@@ -1,11 +1,14 @@
-# Runtime image for the systematic-resampling audit API.
-# Runtime dependencies are vendored under ./vendor (cp311 manylinux wheels),
-# so the image build needs no network access to package indexes.
+# Runtime image for the resampling audit + shard ESS API.
+#
+# Runtime dependencies are vendored under ./vendor (wheels installed for the
+# image's Python 3.11 on this platform), so the image build needs no network
+# access to package indexes.
 FROM python:3.11-slim-bookworm
 
 ENV PYTHONUNBUFFERED=1 \
     PYTHONDONTWRITEBYTECODE=1 \
-    PYTHONPATH=/app/vendor
+    PYTHONPATH=/app/vendor:/app \
+    COORDINATOR_DB=/data/frames.json
 
 WORKDIR /app
 
@@ -13,8 +16,11 @@ WORKDIR /app
 COPY vendor /app/vendor
 COPY app /app/app
 
-# Run as an unprivileged user.
-RUN useradd --create-home --uid 10001 appuser
+# Persisted shard-coordination state (survives container restarts when the
+# docker-compose named volume is mounted at /data).
+RUN mkdir -p /data && \
+    useradd --create-home --uid 10001 appuser && \
+    chown -R appuser:appuser /data
 USER appuser
 
 EXPOSE 8000

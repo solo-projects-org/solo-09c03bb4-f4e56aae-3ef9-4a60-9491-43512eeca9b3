@@ -8,6 +8,10 @@ services:
     ports:
       - "8000:8000"
     restart: unless-stopped
+    environment:
+      COORDINATOR_DB: /data/frames.json
+    volumes:
+      - coordinator-data:/data
     healthcheck:
       test:
         - CMD
@@ -18,3 +22,7 @@ services:
       timeout: 5s
       retries: 3
       start_period: 5s
+
+volumes:
+  coordinator-data:
+
